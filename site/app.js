@@ -77,7 +77,7 @@ function drawRuler(change) {
   ruler.replaceChildren();
   const hours = (state.to - state.from) / HOUR;
   const wide = ruler.clientWidth || 600;
-  const every = [1, 2, 3, 6, 12].find((n) => (wide / hours) * n > 52) || 12;
+  const every = [1, 2, 3, 6, 12].find((n) => (wide / hours) * n > 46) || 12;
   const put = (t, text, cls) => {
     const tick = el("span", cls, text);
     tick.style.left = share(t);
@@ -85,7 +85,8 @@ function drawRuler(change) {
   };
   const first = Math.ceil(state.from / 900) * 900;
   for (let t = first; t <= state.to; t += 900) {
-    if (Math.abs(t - change.at) < HOUR * 0.6 * every || change.wall(t) % (every * HOUR)) continue;
+    const apart = (Math.abs(t - change.at) / HOUR) * (wide / hours);
+    if (apart < 44 || change.wall(t) % (every * HOUR)) continue;
     put(t, clockTime(change.wall(t)), "tick");
   }
   put(change.at, `${clockTime(change.at + change.before)} becomes ${clockTime(change.at + change.after)}`, "tick jump");
