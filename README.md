@@ -131,9 +131,12 @@ way was described before, on the blog of [Healthchecks.io](https://blog.healthch
 
 ## Türkçe özet
 
+![Aynı anlama gelen iki satır: 2/12:00 cumartesiden sonra bir daha çalışmıyor, 02,14:00 devam ediyor](docs/saatler.png)
+
 Saatlerin ileri ya da geri alındığı gece zamanlanmış işler kaybolabilir ya da iki kez çalışabilir. LostHour,
 crontab dosyanızı okuyup hangi satırın ne yapacağını söyler. Kurallar belgelerden alınmadı: gerçek cron
-programları sahte bir saatle o geceden geçirildi ve her başlatma dakikası dakikasına karşılaştırıldı. Türkiye'de
+programları sahte bir saatle o geceden geçirildi ve her başlatma dakikası dakikasına karşılaştırıldı. Bazı systemd zamanlayıcıları
+ise o geceden sonra bir daha hiç başlamıyor; araç bunları bulup doğru yazımı veriyor. Türkiye'de
 saatler 2016'dan beri değişmiyor; araç, saati değişen ülkelerdeki sunucular için.
 
 ---
