@@ -1,17 +1,13 @@
 #!/bin/bash
 # Real timers of a real systemd in the night of 28 March 2027 in Berlin.
 #
-# This sets the clock and the time zone of the whole machine. Only for a machine that is thrown
-# away afterwards, such as a runner of GitHub:   sudo bash bench/real_timers.sh --really
+# This sets the clock and the time zone of the whole machine, so it runs inside a virtual one:
+# .github/workflows/timers.yml starts it, and it is thrown away afterwards.
 set -euo pipefail
 [ "${1:-}" = --really ] || { echo "this changes the clock of the machine; read the file first"; exit 2; }
 
-now=$(date +%s) began=$SECONDS
-zone=$(timedatectl show -p Timezone --value)
-restore() { timedatectl set-timezone "$zone" || true; date -s "@$((now + SECONDS - began))" >/dev/null; }
-trap restore EXIT
-timedatectl set-ntp false 2>/dev/null || true
-systemctl stop systemd-timesyncd chrony chronyd 2>/dev/null || true
+timedatectl set-ntp false || true
+systemctl stop systemd-timesyncd || true
 timedatectl set-timezone Europe/Berlin
 date -s "2027-03-27 13:59:50" >/dev/null
 

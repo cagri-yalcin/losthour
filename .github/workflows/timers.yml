@@ -18,5 +18,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: systemctl --version | head -1
-      - run: sudo bash bench/real_timers.sh --really
+      - name: A virtual machine with Ubuntu
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq qemu-system-x86 qemu-utils cloud-image-utils
+          curl -fsSLO https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+          {
+            echo "#cloud-config"
+            echo "write_files:"
+            echo "  - path: /root/night.sh"
+            echo "    encoding: b64"
+            echo "    content: $(base64 -w0 bench/real_timers.sh)"
+            echo "runcmd:"
+            echo "  - [sh, -c, '(systemctl --version | head -1; bash /root/night.sh --really) > /dev/ttyS1 2>&1; poweroff']"
+          } > user-data
+          cloud-localds seed.img user-data
+      - name: The night
+        run: |
+          sudo timeout 480 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2048 -nographic \
+            -drive file=noble-server-cloudimg-amd64.img,if=virtio,snapshot=on \
+            -drive file=seed.img,if=virtio,format=raw \
+            -monitor none -serial file:boot.txt -serial file:night.txt
+          cat night.txt
+          grep -q "what systemd wrote" night.txt
+      - if: failure()
+        run: tail -60 boot.txt
