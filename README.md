@@ -8,7 +8,9 @@
 at 02:30 is lost in spring and runs twice in autumn. That depends on the program that starts it and on how the
 line is written. So the real programs were sent through such nights and watched.
 
-![The same line, 30 2 * * *, on six schedulers: moved to 03:00 with cron, lost with BusyBox, systemd and Kubernetes, moved to 03:30 with APScheduler; and a crontab in which three lines are lost or doubled](docs/demo.png)
+### **[Try it in the browser](https://cagri-yalcin.github.io/losthour/)**
+
+![The same line, 30 2 * * *, on six schedulers: moved to 03:00 with cron, lost with BusyBox, systemd and Kubernetes, moved to 03:30 with APScheduler; beside it a clock on which the hour from 2 to 3 is missing](site/card.png)
 
 ## What was measured
 
@@ -36,12 +38,14 @@ Europe/Berlin, 2027. On 28 March 02:00 becomes 03:00, on 31 October 03:00 become
 ## Use it
 
 ```bash
-pip install git+https://github.com/cagri-yalcin/losthour@v0.1.0
+pip install git+https://github.com/cagri-yalcin/losthour@v0.2.0
 
 losthour -e "30 2 * * *" --zone Europe/Berlin                # one schedule, all schedulers
 losthour /etc/crontab --zone America/New_York                # a crontab with cron
 crontab -l | losthour - --zone Europe/London --on busybox    # or with another one
 ```
+
+![A crontab in which three lines are lost, doubled or started together](docs/demo.png)
 
 `--on` takes `cron`, `cronie`, `busybox`, `systemd`, `kubernetes` or `apscheduler`; `--from 2027-01-01` looks
 from another day on; `--format json` is for other programs.
@@ -66,6 +70,7 @@ written down.
 | Random schedules around every change of 12 time zones in two years, each start compared to the minute | 37,459 schedules (1,720 for each daemon), 0 different |
 | The same nights with a clock that somebody else wrote (libfaketime, 60 times as fast) | 6 of 6 nights the same |
 | A fixed set of 17 schedules in 9 nights, recorded in `tests/real.json` | compared in every test run |
+| The page computes on its own in JavaScript | compared with that recording, and with the program on random lines, in every test run |
 
 The rules in `schedulers.py` began as guesses, and the comparison corrected them: that cron starts jobs a second
 time when it has much to make up for, that BusyBox counts days differently, and what Kubernetes does at midnight.
@@ -96,6 +101,7 @@ way was described before, on the blog of [Healthchecks.io](https://blog.healthch
   exit code 2. For timers and manifests, use `-e`.
 - Not covered: what systemd and APScheduler do at the research station Troll, whose clocks jump two hours.
 - Ubuntu's `busybox crond` 1.36.1 crashed on every crontab with a line such as `@daily`, also without this bench.
+- The page looks at one line. How the lines of a crontab delay each other after a change is only in the program.
 - It says when a job is started, not whether it harms to run twice. That only you know.
 
 ## Türkçe özet

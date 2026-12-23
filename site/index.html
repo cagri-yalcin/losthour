@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>LostHour: your 02:30 job, in the night the clocks change</title>
+  <meta name="description" content="One line of a crontab, six schedulers, and the hour that is missing or comes twice. Measured on the real programs.">
+  <meta property="og:title" content="Your 02:30 job, in the night the clocks change">
+  <meta property="og:description" content="One line of a crontab, six schedulers, and the hour that is missing or comes twice. Measured on the real programs.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cagri-yalcin.github.io/losthour/">
+  <meta property="og:image" content="https://cagri-yalcin.github.io/losthour/card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f4f1e6'/%3E%3Cpath d='M16 16 29 8.500A15 15 0 0 1 31 16Z' fill='%23e8543c'/%3E%3Cpath d='M16 6v10h8' stroke='%2317224d' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Your 02:30 job, in the night the clocks change</h1>
+    <p>One hour is missing in spring and comes twice in autumn. What then becomes of a
+      scheduled job depends on the program that starts it. These six were measured.</p>
+  </header>
+
+  <main>
+    <form id="question" autocomplete="off">
+      <div class="line">
+        <label for="line">Schedule</label>
+        <input id="line" value="30 2 * * *" spellcheck="false" autocapitalize="off" aria-describedby="problem">
+      </div>
+      <div class="zone">
+        <label for="zone">Time zone</label>
+        <input id="zone" value="Europe/Berlin" list="zones" spellcheck="false" aria-describedby="problem">
+        <datalist id="zones"></datalist>
+      </div>
+      <p id="problem" role="alert"></p>
+    </form>
+    <div class="examples" id="examples">
+      <span id="examples-label">Try</span>
+      <button type="button" data-line="30 2 * * *" data-zone="Europe/Berlin">30 2 * * *</button>
+      <button type="button" data-line="*/30 2 * * *" data-zone="Europe/Berlin">*/30 2 * * *</button>
+      <button type="button" data-line="0 2,3 * * *" data-zone="Europe/Berlin">0 2,3 * * *</button>
+      <button type="button" data-line="30 * * * *" data-zone="America/New_York" data-night="1" class="words">every hour, New York</button>
+      <button type="button" data-line="0 9 30 * *" data-zone="Africa/Cairo" class="words">0 9 30 * * in Cairo</button>
+    </div>
+
+    <section id="stage" aria-label="The night">
+      <div class="nights" id="nights" role="group" aria-label="Which night"></div>
+      <div class="scene">
+        <div class="wall">
+          <svg id="clock" viewBox="-110 -110 220 220" role="img" aria-labelledby="clock-title">
+            <title id="clock-title">A clock on the wall</title>
+            <circle class="rim" r="106"/>
+            <circle class="dial" r="100"/>
+            <path id="wedge" class="wedge"/>
+            <g id="marks"></g>
+            <path id="hour-hand" class="hand" d="M-4.500 0L-3 -44Q0 -52 3 -44L4.500 0Z"/>
+            <path id="minute-hand" class="hand" d="M-3.500 0L-1.800 -66Q0 -72 1.800 -66L3.500 0Z"/>
+            <circle class="pin" r="8"/>
+          </svg>
+          <p class="now"><time id="now"></time><span id="note"></span></p>
+        </div>
+        <div class="lanes">
+          <div class="ruler" id="ruler" aria-hidden="true"></div>
+          <ol id="lanes"></ol>
+          <div class="player">
+            <button type="button" id="play">Play the night</button>
+            <input type="range" id="time" min="0" max="1000" value="1000" aria-label="Time of the night">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="advice">
+      <div>
+        <h2 id="advice-title">What to do</h2>
+        <p id="advice"></p>
+        <p><button type="button" id="copy">Copy a link to this</button> <span id="copied" role="status"></span></p>
+      </div>
+      <div>
+        <h2>Why you can believe it</h2>
+        <p>cron, cronie and BusyBox were run unchanged with a clock of their own, through such nights in twelve time
+          zones. systemd, the library of Kubernetes and APScheduler were asked for their next start. 37,459 random
+          schedules were compared to the minute, and none was different.</p>
+        <p><a href="https://github.com/cagri-yalcin/losthour">The bench, its limits and a program that checks a whole
+          crontab</a> are on GitHub.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Computed in your browser; nothing is sent. Made by <a href="https://github.com/cagri-yalcin">Çağrı Yalçın</a>,
+      developed with Claude (AI). MIT licence.</p>
+  </footer>
+</body>
+</html>
