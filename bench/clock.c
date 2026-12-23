@@ -81,7 +81,7 @@ static void pass(long seconds) {
     if (getpid() != s->owner) return; /* only the daemon moves time */
     while (count) wait_for(jobs[--count]);
     wait_for_others();
-    s->now += seconds > 0 ? seconds : 1;
+    s->now += seconds; /* 0 is a real wish: cronie asks for it when it is late */
     if (s->now >= s->end) _exit(0);
 }
 

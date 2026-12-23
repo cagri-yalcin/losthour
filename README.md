@@ -67,7 +67,7 @@ written down.
 
 | Check | Result |
 |---|---|
-| Random schedules around every change of 12 time zones in two years, each start compared to the minute | 37,459 schedules (1,720 for each daemon), 0 different |
+| Random schedules around every change of 12 time zones in two years, each start compared to the minute | 37,459 schedules (1,720 for each daemon), 0 different. One of a later round was: a mistake of the bench, corrected since |
 | The same nights with a clock that somebody else wrote (libfaketime, 60 times as fast) | 6 of 6 nights the same |
 | A fixed set of 17 schedules in 9 nights, recorded in `tests/real.json` | compared in every test run |
 | The page computes on its own in JavaScript | compared with that recording, and with the program on random lines, in every test run |
