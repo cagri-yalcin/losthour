@@ -164,9 +164,11 @@ def timer(capsys, tmp_path, calendar, zone="Europe/Berlin"):
 
 def test_a_step_without_an_end_can_kill_a_timer(capsys, tmp_path):
     """bench/real_timers.sh: 2/12 never ran again, 02,14 went on."""
-    assert "can stop for good" in timer(capsys, tmp_path, "2/12:00")[1]
+    assert "can stop for good; write 02,14:00 instead" in timer(capsys, tmp_path, "2/12:00")[1]
     assert "can stop" not in timer(capsys, tmp_path, "02,14:00")[1]
-    assert "can stop for good" in timer(capsys, tmp_path, "*:0/20", "Africa/Cairo")[1]
+    assert "write *:00,20,40 instead" in timer(capsys, tmp_path, "*:0/20", "Africa/Cairo")[1]
+    text = timer(capsys, tmp_path, "Fri..Sun *-*-1/2 0..4,3/12:05/25:00")[1]
+    assert "write Fri..Sun *-*-1/2 0..4,03,15:05,30,55:00 instead" in text
     assert "can stop" not in timer(capsys, tmp_path, "*:0/20")[1]
     assert "can stop" not in timer(capsys, tmp_path, "Wed 2/12:00")[1]
 

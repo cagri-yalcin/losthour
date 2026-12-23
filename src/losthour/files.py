@@ -168,6 +168,16 @@ def _values(text: str, first: int, last: int) -> frozenset[int]:
     return frozenset(found)
 
 
+def _as_list(field: str, last: int) -> str:
+    """2/12 becomes 02,14; everything with an end of its own stays as it is written."""
+    parts = []
+    for part in field.split(","):
+        step = re.fullmatch(r"(\d+)/(\d+)", part)
+        values = range(int(step[1]), last + 1, int(step[2])) if step else None
+        parts.append(",".join(f"{n:02}" for n in values) if values else part)
+    return ",".join(parts)
+
+
 def _weekdays(text: str) -> frozenset[int]:
     found: set[int] = set()
     for part in text.lower().split(","):
@@ -216,6 +226,9 @@ def calendar(text: str) -> tuple[Schedule, str | None]:
         days=days, busybox_days=days, months=_values(parts[0], 1, 12), weekdays=weekdays,
         either_day=False, either_day_strict=False, star=False,
         overflow=min(beyond) - 24 if beyond else None,
+        without_steps=text.strip().replace(
+            time, ":".join([_as_list(clock[0], 23), _as_list(clock[1], 59), *clock[2:]])
+        ),
         endless_minutes=bool(re.search(r"(^|,)\d+/\d+(,|$)", clock[1])),
     )  # fmt: skip
     return schedule, zone

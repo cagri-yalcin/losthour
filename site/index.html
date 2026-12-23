@@ -73,6 +73,21 @@
       </div>
     </section>
 
+    <section class="timer" aria-labelledby="timer-title">
+      <div>
+        <h2 id="timer-title">A systemd timer that never starts again</h2>
+        <p>Written as <code>2/12:00</code>, a timer for 02:00 and 14:00 stopped on the day before the clocks went forward, and
+          stayed stopped. Written as <code>02,14:00</code> it went on. Tried on virtual machines with Ubuntu 24.04, Ubuntu
+          26.04, Debian 13 and Arch Linux; corrected in systemd 263.
+          <a href="https://github.com/cagri-yalcin/losthour#a-timer-that-never-starts-again">The experiment</a></p>
+      </div>
+      <form id="timer-form" autocomplete="off">
+        <label for="calendar">Is yours one of them? What stands behind <code>OnCalendar=</code></label>
+        <input id="calendar" value="*-*-* 2/12:00" spellcheck="false" autocapitalize="off">
+        <p id="timer-answer" role="status"></p>
+      </form>
+    </section>
+
     <section class="advice">
       <div>
         <h2 id="advice-title">What to do</h2>

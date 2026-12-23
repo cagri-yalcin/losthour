@@ -40,12 +40,10 @@ With the three newer ones this was fine.
 
 It is corrected in v263: that part of its source, compiled on its own, finds the right times, where the same part of v262
 gives the error. I have not run a whole v263; no system that I tried has it yet. With an older one, **write hours and
-minutes as a list**. LostHour warns of such lines. [`bench/real_timers.sh`](bench/real_timers.sh) is the
+minutes as a list**. LostHour warns of such lines and gives the list; [the page](https://cagri-yalcin.github.io/losthour/#timer) checks one line. [`bench/real_timers.sh`](bench/real_timers.sh) is the
 experiment, and [its runs](https://github.com/cagri-yalcin/losthour/actions/workflows/timers.yml) are public.
 
-### Four more things
-
-Four things that are easy to miss:
+### Four more things that are easy to miss
 
 - **cron makes up for `30 2`, but not for `*/30 2`.** A `*` at the beginning of the minute or of the hour
   takes the protection away. Debian's manual says so in half a sentence. The one of cronie promises it to every job
@@ -59,7 +57,7 @@ Four things that are easy to miss:
 ## Use it
 
 ```bash
-pip install git+https://github.com/cagri-yalcin/losthour@v0.3.0
+pip install git+https://github.com/cagri-yalcin/losthour@v0.3.1
 
 losthour -e "30 2 * * *" --zone Europe/Berlin                # one schedule, all schedulers
 losthour /etc/crontab --zone America/New_York                # a crontab with cron
@@ -123,7 +121,8 @@ way was described before, on the blog of [Healthchecks.io](https://blog.healthch
 - `CRON_TZ` in a crontab is not covered. Neither are, in `OnCalendar=`, seconds, years and `~`. In manifests only the plain
   form is read; a template has to be rendered first. All of these end with exit code 2, never with silence.
 - For a line of a timer that is not safe, LostHour says that it may go wrong, not how. In 8,750 random lines, 242 went
-  wrong in systemd, and all 242 had the warning.
+  wrong in systemd, and all 242 had the warning. Written as LostHour says, all
+  of them went right.
 - Not covered: systemd and APScheduler at the research station Troll, whose clocks jump two hours, and timers on Lord
   Howe Island, where they jump half an hour.
 - Ubuntu's `busybox crond` 1.36.1 crashed on every crontab with a line such as `@daily`, also without this bench.

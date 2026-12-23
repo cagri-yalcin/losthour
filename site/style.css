@@ -29,7 +29,7 @@ a { color: var(--lamp); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; border-radius: 4px; }
 
 /* the question */
-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 20px; margin-top: 22px; }
+#question { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 20px; margin-top: 22px; }
 label { display: block; color: var(--soft); font-size: 16px; }
 form input {
   width: 100%; padding: 10px 0 6px; border: 0; border-bottom: 3px solid var(--line); border-radius: 0;
@@ -103,6 +103,18 @@ ol { list-style: none; margin: 0; padding: 0; }
 #play { flex: none; width: calc(var(--names) - 18px); background: var(--lamp); border-color: var(--lamp); color: #17224d; font-weight: 700; padding: 9px 0 7px; }
 #time { flex: 1; min-width: 0; margin: 0; accent-color: var(--lamp); }
 
+/* the timer */
+.timer { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; margin-top: 40px; padding: 26px 28px 20px; background: var(--paper); color: #17224d; border-radius: 14px; }
+.timer a { color: #17224d; font-weight: 600; }
+.timer label { color: #3d4875; font-size: 18px; }
+.timer code { font: 600 .94em "Overpass Mono", Consolas, monospace; white-space: nowrap; }
+.timer input { color: #17224d; border-color: #5c6896; }
+.timer input:focus { border-color: #b03a22; }
+.timer :focus-visible { outline-color: #17224d; }
+#timer-answer { min-height: 54px; margin-top: 12px; font-weight: 700; }
+#timer-answer.bad { color: #a8321b; }
+#timer-answer.good { color: #1c6a4a; }
+
 .advice { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 48px; margin-top: 40px; }
 .advice p { max-width: 62ch; }
 #copied { color: var(--calm); }
@@ -115,7 +127,8 @@ footer { margin-top: 36px; color: var(--soft); font-size: 16px; }
 }
 @media (max-width: 720px) {
   body { padding: 28px 16px; }
-  form { grid-template-columns: 1fr; gap: 16px; }
+  #question { grid-template-columns: 1fr; gap: 16px; }
+  .timer { grid-template-columns: 1fr; }
   #stage { margin-inline: -16px; padding: 18px 16px 22px; border-radius: 0; }
   .lanes { --names: 0px; --says: 0px; }
   .ruler, .track { margin-inline: 10px; }

@@ -1,4 +1,5 @@
 import { changes, clockTime, judge, parse, ScheduleError, SCHEDULERS } from "./losthour.js";
+import { isUnsafe, readCalendar } from "./timer.js";
 
 const $ = (id) => document.getElementById(id);
 const HOUR = 3600;
@@ -259,6 +260,34 @@ function remember() {
   history.replaceState(null, "", `#${query}`);
 }
 
+// ------------------------------------------------------------------- the timer
+
+function answerTimer() {
+  const say = (kind, text) => {
+    $("timer-answer").className = kind;
+    $("timer-answer").textContent = text;
+  };
+  let calendar;
+  let nights;
+  try {
+    calendar = readCalendar($("calendar").value);
+  } catch (error) {
+    if (!(error instanceof ScheduleError)) throw error;
+    return say("", `${error.message[0].toUpperCase()}${error.message.slice(1)}.`);
+  }
+  const zone = calendar.zone || $("zone").value.trim();
+  try {
+    nights = nightsOf(zone);
+  } catch {
+    return say("", "Choose a time zone at the top of the page first.");
+  }
+  if (!nights.length) return say("good", `Safe: the clocks do not change in ${zone} in the next year.`);
+  const night = nights.find((change) => isUnsafe(calendar, change));
+  if (!night) return say("good", `Not one of them in ${zone}. A start inside the missing hour is still left out.`);
+  const day = date(night.first, { day: "numeric", month: "long", year: "numeric" });
+  return say("bad", `Not safe in ${zone}: it can stop for good on ${day}. Write ${calendar.withoutSteps} instead.`);
+}
+
 function begin() {
   drawDial();
   const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : [];
@@ -273,7 +302,12 @@ function begin() {
   $("line").value = asked.get("line") || "30 2 * * *";
   state.night = asked.get("night") === "1" ? 1 : 0;
   answer(true);
+  answerTimer();
+  if (asked.has("timer")) document.querySelector(".timer").scrollIntoView({ block: "center" });
 
+  $("timer-form").addEventListener("submit", (event) => event.preventDefault());
+  $("timer-form").addEventListener("input", answerTimer);
+  $("zone").addEventListener("input", answerTimer);
   $("question").addEventListener("submit", (event) => event.preventDefault());
   $("question").addEventListener("input", () => answer(false));
   $("question").addEventListener("change", () => $("problem").textContent || play());
@@ -282,6 +316,7 @@ function begin() {
     if (!line) return;
     [$("line").value, $("zone").value, state.night] = [line, place, Number(night || 0)];
     answer(true);
+    answerTimer();
   });
   $("play").addEventListener("click", () => (state.playing ? stop() : play()));
   $("time").addEventListener("input", () => {

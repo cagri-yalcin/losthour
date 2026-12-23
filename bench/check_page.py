@@ -16,7 +16,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 
 SITE = Path(__file__).resolve().parent.parent / "site"
 CARD = """
-  header p, form, .examples, .advice, footer, .nights, .player { display: none !important }
+  header p, form, .examples, .advice, .timer, footer, .nights, .player { display: none !important }
   body { max-width: none; padding: 34px 44px }
   h1 { font-size: 52px } #stage { margin-top: 26px }
 """
@@ -69,6 +69,27 @@ def use(page: Page, address: str) -> None:
     assert page.locator(".start.on").count() == page.locator(".start").count() > 0
 
 
+def check_timer(page: Page, address: str) -> None:
+    page.goto("about:blank")
+    page.goto(f"{address}#timer")
+    expect(page.locator("#calendar")).to_be_in_viewport()
+    page.goto(f"{address}#zone=Europe/Berlin")
+    page.reload()
+    answer = page.locator("#timer-answer")
+    expect(answer).to_contain_text("can stop for good")
+    expect(answer).to_contain_text("Write *-*-* 02,14:00 instead")
+    page.fill("#calendar", "OnCalendar=*-*-* 02,14:00")
+    expect(answer).to_contain_text("Not one of them")
+    page.fill("#calendar", "*:0/20")
+    expect(answer).to_contain_text("Not one of them")
+    page.get_by_role("button", name="in Cairo").click()
+    expect(answer).to_contain_text("Write *:00,20,40 instead")
+    page.fill("#calendar", "<img src=x>")
+    expect(answer).to_contain_text("is not covered")
+    page.fill("#calendar", "")
+    expect(answer).to_contain_text("behind OnCalendar=")
+
+
 def look(page: Page, script: Path) -> list[str]:
     page.evaluate(script.read_text(encoding="utf-8"))
     found = page.evaluate("() => axe.run()")["violations"]
@@ -96,6 +117,7 @@ def main() -> int:
             lambda r: None if r.url.startswith((address, "data:")) else problems.append(r.url),
         )
         use(page, address)
+        check_timer(page, address)
         calm = browser.new_page(timezone_id="America/New_York", reduced_motion="reduce")
         calm.goto(address)
         expect(calm.locator("#zone")).to_have_value("America/New_York")

@@ -88,6 +88,9 @@ class Schedule:
     endless_minutes: bool = False
     """Only for systemd: minutes like 0/20, which count on beyond 59."""
 
+    without_steps: str = ""
+    """Only for systemd: the same times with lists in the place of such steps."""
+
     @classmethod
     def parse(cls, text: str) -> Schedule:
         line = NAMES.get(text.strip().lower(), text)

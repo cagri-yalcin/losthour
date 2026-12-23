@@ -26,6 +26,7 @@ class Verdict:
     """Times that never come, or that were moved."""
     runs: list[datetime] = field(default_factory=list)
     """What the clock on the wall shows at the starts in question."""
+    instead: str = ""
 
     @property
     def is_problem(self) -> bool:
@@ -36,7 +37,7 @@ class Verdict:
             instead = f", one start at {_times(self.runs)}" if self.runs else ""
             return f"{_times(self.wanted)} {_do(self.wanted)} not run{instead}"
         if self.kind == UNSAFE:
-            return "can stop for good or run wild; write a list instead of the /"
+            return f"can stop for good; write {self.instead} instead"
         if self.kind == TWICE:
             return f"{_times(self.runs)} {_run(self.runs)} twice"
         if self.kind == TOGETHER:
@@ -81,7 +82,7 @@ def _judge(line: Schedule, runs: list[int], change: Change, scheduler: Scheduler
     wanted = [m for m in every if line.fits(m, scheduler.strict_days, scheduler.even_days)]
     shown = [wall(zone, t) for t in runs]
     if scheduler.key == "systemd" and is_unsafe(line, change):
-        return Verdict(UNSAFE)
+        return Verdict(UNSAFE, instead=line.without_steps)
 
     # A job that comes at least as often as the change is long goes on as if nothing had happened.
     hour = timedelta(seconds=max(change.size, 3600))

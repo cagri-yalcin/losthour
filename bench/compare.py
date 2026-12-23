@@ -163,6 +163,11 @@ def main() -> int:
                     )
                     if real != said and timers and is_unsafe(read_calendar(line)[0], change):
                         unsafe += 1  # the program warns of these and computes nothing
+                        better = read_calendar(line)[0].without_steps
+                        (other,) = run([better], zone, start - 60, end)
+                        if said != [t - t % 60 - change.at for t in other if t >= start]:
+                            wrong[name] = wrong.get(name, 0) + 1
+                            print(f"{zone}, {change.first:%Y-%m-%d}: {better} is no better")
                     elif real != said:
                         wrong[name] = wrong.get(name, 0) + 1
                         if wrong[name] <= 10:
@@ -173,9 +178,8 @@ def main() -> int:
     for name, count in asked.items():
         print(f"{name:12} {count:6} schedules, {wrong.get(name, 0)} different")
     if unsafe:
-        print(
-            f"{unsafe} lines of OnCalendar went wrong in systemd, each with a warning of losthour"
-        )
+        print(f"{unsafe} lines of OnCalendar went wrong in systemd, each with a warning,")
+        print("and each went right when it was written as losthour says")
     return 1 if wrong else 0
 
 
