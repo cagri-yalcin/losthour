@@ -1,0 +1,10 @@
+# A made-up shop in Berlin. Nothing here looks wrong.
+MAILTO=ops@example.com
+
+30 2 * * *     /usr/local/bin/backup-database
+*/20 2 * * *   /usr/local/bin/send-invoices --batch 500
+0 2,3 * * *    /usr/local/bin/rebuild-search-index
+0 */2 * * *    /usr/local/bin/sync-stock
+*/5 * * * *    /usr/local/bin/check-queue
+15 4 * * 1     /usr/local/bin/weekly-report
+@daily         /usr/local/bin/rotate-logs

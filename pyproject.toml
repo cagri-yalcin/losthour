@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "losthour"
+version = "0.1.0"
+description = "What your scheduled jobs do in the night in which the clocks change, measured on the real schedulers."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "İbrahim Çağrı Yalçın" }]
+keywords = ["cron", "crontab", "daylight-saving-time", "dst", "systemd-timer", "kubernetes", "cronjob"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Systems Administration",
+    "Environment :: Console",
+]
+dependencies = ["tzdata; platform_system == 'Windows'"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov>=4.1", "mypy>=1.9", "ruff>=0.3"]
+bench = ["apscheduler==3.11.*"]
+
+[project.scripts]
+losthour = "losthour.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/cagri-yalcin/losthour"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+losthour = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"bench/*" = ["E402"]
