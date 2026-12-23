@@ -1,0 +1,22 @@
+name: real timers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["bench/real_timers.sh", ".github/workflows/timers.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  timers:
+    name: systemd in that night
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: systemctl --version | head -1
+      - run: sudo bash bench/real_timers.sh --really
