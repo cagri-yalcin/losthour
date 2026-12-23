@@ -11,18 +11,30 @@ permissions:
 
 jobs:
   timers:
-    name: systemd in that night
+    name: ${{ matrix.system }} in that night
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Ubuntu 24.04
+            image: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+          - system: Ubuntu 26.04
+            image: https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img
+          - system: Debian 13
+            image: https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: A virtual machine with Ubuntu
+      - name: A virtual machine
+        env:
+          IMAGE: ${{ matrix.image }}
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq qemu-system-x86 qemu-utils cloud-image-utils
-          curl -fsSLO https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+          curl -fsSLo disk.img "$IMAGE"
           {
             echo "#cloud-config"
             echo "write_files:"
@@ -36,7 +48,7 @@ jobs:
       - name: The night
         run: |
           sudo timeout 480 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2048 -nographic \
-            -drive file=noble-server-cloudimg-amd64.img,if=virtio,snapshot=on \
+            -drive file=disk.img,if=virtio,snapshot=on \
             -drive file=seed.img,if=virtio,format=raw \
             -monitor none -serial file:boot.txt -serial file:night.txt
           cat night.txt
