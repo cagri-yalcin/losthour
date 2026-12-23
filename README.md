@@ -31,15 +31,16 @@ Europe/Berlin, 2027. On 28 March 02:00 becomes 03:00, on 31 October 03:00 become
 Ask systemd for `OnCalendar=*-*-* 2/12:00`, which means 02:00 and 14:00. On a virtual
 machine in Berlin time, with its clock set forward, that timer ran on Saturday 27 March 2027 at 14:00 and **not again**. On
 Monday it still had no next time, and the journal said `Infinite loop in calendar calculation`. The same
-hours written as `02,14:00` went on as they should. Seen with systemd 255 (Ubuntu 24.04), 257 (Debian 13) and
-259 (Ubuntu 26.04), on all three in the same way.
+hours written as `02,14:00` went on as they should. Seen in the same way with systemd
+255 (Ubuntu 24.04), 257 (Debian 13), 259 (Ubuntu 26.04) and 262 (Arch Linux).
 
 Where the clocks change at midnight, `*:0/20` did something else with systemd 255: after 23:40 in Cairo the next time
 was one in the past, so the job was started 24 more times within 45 seconds, and the journal got 15,525 lines about it.
-With 257 and 259 this one was fine.
+With the three newer ones this was fine.
 
-The source of v263 has a correction for the step that goes wrong; v262 does not. I have not run v263. Until then, **write
-hours and minutes as a list**. LostHour warns of such lines. [`bench/real_timers.sh`](bench/real_timers.sh) is the
+It is corrected in v263: that part of its source, compiled on its own, finds the right times, where the same part of v262
+gives the error. I have not run a whole v263; no system that I tried has it yet. With an older one, **write hours and
+minutes as a list**. LostHour warns of such lines. [`bench/real_timers.sh`](bench/real_timers.sh) is the
 experiment, and [its runs](https://github.com/cagri-yalcin/losthour/actions/workflows/timers.yml) are public.
 
 ### Four more things
