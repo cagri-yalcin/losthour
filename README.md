@@ -24,7 +24,27 @@ Europe/Berlin, 2027. On 28 March 02:00 becomes 03:00, on 31 October 03:00 become
 | **Kubernetes** CronJob | **lost** · **twice** | **lost** · **twice** | 02:00 **lost** · **twice** | as usual |
 | **APScheduler** 3 | at 03:30 · **twice** | one of two, at 03:00 · **twice** | 02:00 **lost** · **twice** | as usual |
 
-*In spring · in autumn.* Four things that are easy to miss:
+*In spring · in autumn.*
+
+### A timer that never starts again
+
+Ask systemd for `OnCalendar=*-*-* 2/12:00`, which means 02:00 and 14:00. On a virtual
+machine in Berlin time, with its clock set forward, that timer ran on Saturday 27 March 2027 at 14:00 and **not again**. On
+Monday it still had no next time, and the journal said `Infinite loop in calendar calculation`. The same
+hours written as `02,14:00` went on as they should. Seen with systemd 255 (Ubuntu 24.04), 257 (Debian 13) and
+259 (Ubuntu 26.04), on all three in the same way.
+
+Where the clocks change at midnight, `*:0/20` did something else with systemd 255: after 23:40 in Cairo the next time
+was one in the past, so the job was started 24 more times within 45 seconds, and the journal got 15,525 lines about it.
+With 257 and 259 this one was fine.
+
+The source of v263 has a correction for the step that goes wrong; v262 does not. I have not run v263. Until then, **write
+hours and minutes as a list**. LostHour warns of such lines. [`bench/real_timers.sh`](bench/real_timers.sh) is the
+experiment, and [its runs](https://github.com/cagri-yalcin/losthour/actions/workflows/timers.yml) are public.
+
+### Four more things
+
+Four things that are easy to miss:
 
 - **cron makes up for `30 2`, but not for `*/30 2`.** A `*` at the beginning of the minute or of the hour
   takes the protection away. Debian's manual says so in half a sentence. The one of cronie promises it to every job
@@ -38,11 +58,13 @@ Europe/Berlin, 2027. On 28 March 02:00 becomes 03:00, on 31 October 03:00 become
 ## Use it
 
 ```bash
-pip install git+https://github.com/cagri-yalcin/losthour@v0.2.0
+pip install git+https://github.com/cagri-yalcin/losthour@v0.3.0
 
 losthour -e "30 2 * * *" --zone Europe/Berlin                # one schedule, all schedulers
 losthour /etc/crontab --zone America/New_York                # a crontab with cron
 crontab -l | losthour - --zone Europe/London --on busybox    # or with another one
+losthour deploy/*.yaml --zone Etc/UTC                        # CronJobs of Kubernetes, each in its timeZone
+losthour /etc/systemd/system/*.timer --zone Europe/Berlin    # timers of systemd
 ```
 
 ![A crontab in which three lines are lost, doubled or started together](docs/demo.png)
@@ -53,7 +75,7 @@ from another day on; `--format json` is for other programs.
 | Exit code | Meaning |
 |---:|---|
 | 0 | nothing to do; a job that only moved to the end of the gap counts as fine |
-| 1 | a job is lost, runs twice, is started twice at once, or pauses |
+| 1 | a job is lost, runs twice, is started twice at once, pauses, or its timer can stop for good |
 | 2 | something could not be read, so nothing is promised |
 
 **What to do about a line:** move it out of the hour that is missing or repeated. The first line of the
@@ -95,11 +117,14 @@ way was described before, on the blog of [Healthchecks.io](https://blog.healthch
 
 - **Versions:** cron 3.0pl1-184ubuntu2, cronie 1.7.1, BusyBox 1.36.1 (the package of Ubuntu; Alpine builds its own),
   systemd 255, robfig/cron 3.0.1, APScheduler 3.11.4. Others may differ.
-- **systemd and Kubernetes were asked, not run.** `systemd-analyze calendar` and the library say when the next
-  start is. What a busy cluster or a sleeping laptop adds is not in it.
-- `CRON_TZ` in a crontab, Kubernetes manifests and `.timer` files are not read. A line with `CRON_TZ` ends with
-  exit code 2. For timers and manifests, use `-e`.
-- Not covered: what systemd and APScheduler do at the research station Troll, whose clocks jump two hours.
+- **Kubernetes was asked, not run,** and systemd mostly: `systemd-analyze calendar` and the library say when the next
+  start is. Real timers were run for the few lines above. What a busy cluster or a sleeping laptop adds is not in it.
+- `CRON_TZ` in a crontab is not covered. Neither are, in `OnCalendar=`, seconds, years and `~`. In manifests only the plain
+  form is read; a template has to be rendered first. All of these end with exit code 2, never with silence.
+- For a line of a timer that is not safe, LostHour says that it may go wrong, not how. In 8,750 random lines, 242 went
+  wrong in systemd, and all 242 had the warning.
+- Not covered: systemd and APScheduler at the research station Troll, whose clocks jump two hours, and timers on Lord
+  Howe Island, where they jump half an hour.
 - Ubuntu's `busybox crond` 1.36.1 crashed on every crontab with a line such as `@daily`, also without this bench.
 - The page looks at one line. How the lines of a crontab delay each other after a change is only in the program.
 - It says when a job is started, not whether it harms to run twice. That only you know.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "losthour"
-version = "0.2.0"
+version = "0.3.0"
 description = "What your scheduled jobs do in the night in which the clocks change, measured on the real schedulers."
 readme = "README.md"
 requires-python = ">=3.10"

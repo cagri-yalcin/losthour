@@ -9,13 +9,14 @@ from itertools import pairwise
 
 from .clocks import MINUTE, Change, wall
 from .schedule import Schedule
-from .schedulers import Scheduler
+from .schedulers import Scheduler, is_unsafe
 
 AROUND = 26 * 3600
 """How far before and after the change is looked at, in seconds."""
 
 LOST, TWICE, TOGETHER, PAUSE, MOVED, USUAL = "lost", "twice", "together", "pause", "moved", "usual"
-PROBLEMS = (LOST, TWICE, TOGETHER, PAUSE)
+UNSAFE = "unsafe"
+PROBLEMS = (UNSAFE, LOST, TWICE, TOGETHER, PAUSE)
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,8 @@ class Verdict:
         if self.kind == LOST:
             instead = f", one start at {_times(self.runs)}" if self.runs else ""
             return f"{_times(self.wanted)} {_do(self.wanted)} not run{instead}"
+        if self.kind == UNSAFE:
+            return "can stop for good or run wild; write a list instead of the /"
         if self.kind == TWICE:
             return f"{_times(self.runs)} {_run(self.runs)} twice"
         if self.kind == TOGETHER:
@@ -77,6 +80,8 @@ def _judge(line: Schedule, runs: list[int], change: Change, scheduler: Scheduler
     every = (first + timedelta(minutes=n) for n in range(count))
     wanted = [m for m in every if line.fits(m, scheduler.strict_days, scheduler.even_days)]
     shown = [wall(zone, t) for t in runs]
+    if scheduler.key == "systemd" and is_unsafe(line, change):
+        return Verdict(UNSAFE)
 
     # A job that comes at least as often as the change is long goes on as if nothing had happened.
     hour = timedelta(seconds=max(change.size, 3600))

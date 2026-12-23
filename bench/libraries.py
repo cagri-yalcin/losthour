@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 from datetime import datetime, timezone
+from itertools import pairwise
 from zoneinfo import ZoneInfo
 
 from daemons import BUILD, HERE
@@ -46,34 +47,57 @@ def calendar(line: str) -> str:
 
 
 def systemd(schedules: list[str], zone: str, start: int, end: int) -> list[list[int]]:
+    return timers([calendar(line) for line in schedules], zone, start, end)
+
+
+def elapses(line: str, zone: str, base: str, count: int) -> list[int] | None:
+    """The next times, or nothing at all if one of them cannot be found."""
+    shown = subprocess.run(
+        ["systemd-analyze", "calendar", f"--base-time={base}", f"--iterations={count}", line],
+        env={"TZ": zone, "PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+        capture_output=True,
+        text=True,
+    )
+    if "Failed to parse" in shown.stderr:
+        raise ValueError(f"{line}: {shown.stderr}")
+    if shown.returncode:
+        return None
+    # The line in UTC is left out when the zone is UTC at that moment.
+    moments = []
+    for block in re.split(r"\n(?=\s*(?:Next elapse|Iteration #\d+):)", shown.stdout)[1:]:
+        text = re.search(r"\(in UTC\): \w+ (\S+ \S+) UTC", block)
+        text = text or re.search(r": \w+ (\S+ \S+) (?:UTC|GMT|WET)", block)
+        if text:
+            moment = datetime.strptime(text[1], "%Y-%m-%d %H:%M:%S")
+            moments.append(int(moment.replace(tzinfo=timezone.utc).timestamp()))
+    return moments
+
+
+def timers(calendars: list[str], zone: str, start: int, end: int) -> list[list[int]]:
+    """An error ("Infinite loop in calendar calculation") is an answer too: nothing after it."""
     answers = []
-    for line in schedules:
-        base = datetime.fromtimestamp(start - 1, timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        count = (end - start) // 60
-        shown = subprocess.run(
-            [
-                "systemd-analyze",
-                "calendar",
-                f"--base-time={base}",
-                f"--iterations={count}",
-                calendar(line),
-            ],
-            env={"TZ": zone, "PATH": "/usr/bin:/bin", "LC_ALL": "C"},
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-        # The line in UTC is left out when the zone is UTC at that moment.
-        moments = []
-        for block in re.split(r"\n(?=\s*(?:Next elapse|Iteration #\d+):)", shown)[1:]:
-            text = re.search(r"\(in UTC\): \w+ (\S+ \S+) UTC", block)
-            text = text or re.search(r": \w+ (\S+ \S+) (?:UTC|GMT|WET)", block)
-            if text:
-                moment = datetime.strptime(text[1], "%Y-%m-%d %H:%M:%S").replace(
-                    tzinfo=timezone.utc
-                )
-                moments.append(int(moment.timestamp()))
-        answers.append([m for m in moments if start <= m < end])
+    base = datetime.fromtimestamp(start - 1, timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    for line in calendars:
+        good: list[int] = []
+        count = 4
+        while True:
+            found = elapses(line, zone, base, count)
+            if found is None:  # shorten until it is one more than what can be answered
+                if count == len(good) + 1:
+                    break
+                count = len(good) + max(1, (count - len(good)) // 2)
+                continue
+            good = found
+            back = next((i for i, (a, b) in enumerate(pairwise(good), 1) if b <= a), None)
+            if back:  # it goes round in circles; what comes after is no answer
+                good = good[:back]
+                break
+            if not good or good[-1] >= end:
+                break
+            if len(good) != count:
+                raise ValueError(f"{line}, {zone}: {len(good)} of {count} answers were understood")
+            count *= 2
+        answers.append([m for m in good if start <= m < end])
     return answers
 
 

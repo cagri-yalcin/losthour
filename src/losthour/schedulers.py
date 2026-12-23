@@ -89,6 +89,26 @@ def busybox(schedule: Schedule, change: Change, start: int, end: int) -> list[in
     return [t for t in range(start, end, MINUTE) if schedule.fits(wall(change.zone, t), True, True)]
 
 
+def is_unsafe(schedule: Schedule, change: Change) -> bool:
+    """Steps without an end in a timer (2/12, 0/20), with a systemd before v263.
+
+    After 14:00, 2/12 counts on to hour 26. That is taken to the next day, which already has the
+    other offset; its midnight with that offset can be 23:00 of the day before, and so on. After
+    1,000 rounds systemd gives up, and the timer is never started again. Where the clocks change
+    at midnight, minutes like 0/20 do the same after 23:40; v255 then took a time in the past
+    for the next one and started the job again and again. In autumn a start can move.
+    What exactly happens is not computed here, only that it may (bench/real_timers.sh).
+    """
+    first = change.first
+    if not schedule.on_day(first - timedelta(days=1)):
+        return False
+    if schedule.endless_minutes and 23 in schedule.hours and first.hour == 0:
+        return True
+    midnight = first.replace(hour=0, minute=0)
+    beyond = schedule.overflow
+    return beyond is not None and midnight + timedelta(hours=beyond) >= first
+
+
 def systemd(schedule: Schedule, change: Change, start: int, end: int) -> list[int]:
     """Goes from one time on the wall to the next: a repeated hour comes once, for every line."""
     again = range(0) if change.forward else range(change.at, change.at + change.size)

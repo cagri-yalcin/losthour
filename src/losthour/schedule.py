@@ -82,6 +82,12 @@ class Schedule:
     star: bool
     """The minute or the hour begins with *. Vixie cron treats such a line in another way."""
 
+    overflow: int | None = None
+    """Only for systemd: for hours like 2/12, the hour of the next day it counts on to (14 + 12)."""
+
+    endless_minutes: bool = False
+    """Only for systemd: minutes like 0/20, which count on beyond 59."""
+
     @classmethod
     def parse(cls, text: str) -> Schedule:
         line = NAMES.get(text.strip().lower(), text)

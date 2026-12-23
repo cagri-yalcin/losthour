@@ -24,6 +24,8 @@ jobs:
             image: https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img
           - system: Debian 13
             image: https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2
+          - system: Arch Linux
+            image: https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

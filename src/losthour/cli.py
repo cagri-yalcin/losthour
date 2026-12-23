@@ -12,15 +12,24 @@ from zoneinfo import ZoneInfo
 
 from . import __version__
 from .clocks import Change, changes
-from .crontab import Job, read
+from .files import Job, read
 from .schedule import Schedule, ScheduleError
 from .schedulers import SCHEDULERS
 from .verdict import USUAL, Verdict, judge
 
 LOOK_AHEAD = timedelta(days=370)
-COLOURS = {"lost": 31, "twice": 31, "together": 31, "pause": 31, "moved": 33, "usual": 32}
+COLOURS = {
+    "lost": 31,
+    "unsafe": 31,
+    "twice": 31,
+    "together": 31,
+    "pause": 31,
+    "moved": 33,
+    "usual": 32,
+}
 TITLES = {
     "lost": "does not run",
+    "unsafe": "not safe",
     "twice": "runs twice",
     "together": "runs together",
     "pause": "long pause",
@@ -39,19 +48,21 @@ def parser() -> argparse.ArgumentParser:
         description="What your scheduled jobs do in the night in which the clocks change.",
         epilog="exit code: 0 nothing to do, 1 a job is lost, doubled or late, 2 not all was read",
     )
-    p.add_argument("crontab", nargs="?", help='a file with crontab lines, or "-"')
+    p.add_argument(
+        "files",
+        nargs="*",
+        metavar="FILE",
+        help='crontab, .timer file of systemd or manifest with CronJobs; "-" reads the input',
+    )
     p.add_argument(
         "-e",
         "--expression",
         metavar="LINE",
         help='one schedule, e.g. "30 2 * * *", on every scheduler',
     )
-    p.add_argument("--zone", required=True, help="time zone of the machine, e.g. Europe/Berlin")
+    p.add_argument("--zone", help="time zone of the machine, e.g. Europe/Berlin")
     p.add_argument(
-        "--on",
-        choices=SCHEDULERS,
-        default="cron",
-        help="which scheduler runs the crontab (default: cron)",
+        "--on", choices=SCHEDULERS, help="which scheduler runs the crontab (default: cron)"
     )
     p.add_argument(
         "--from", dest="start", metavar="YYYY-MM-DD", help="look from this day on (default: today)"
@@ -130,33 +141,76 @@ def as_json(verdict: Verdict) -> dict[str, object]:
     }
 
 
-def run(options: argparse.Namespace) -> int:
+def describe(found: list[Change]) -> list[dict[str, object]]:
+    return [
+        {
+            "at": datetime.fromtimestamp(c.at, timezone.utc).isoformat(),
+            "forward": c.forward,
+            "from": f"{c.first:%Y-%m-%dT%H:%M}",
+            "to": f"{c.last:%Y-%m-%dT%H:%M}",
+        }
+        for c in found
+    ]
+
+
+def no_change(zone: str) -> str:
+    return f"The clocks of {zone} do not change in the next {LOOK_AHEAD.days} days."
+
+
+def run_expression(options: argparse.Namespace) -> int:
+    if not options.zone:
+        raise RefusedError("name a time zone with --zone")
+    try:
+        line = Schedule.parse(options.expression)
+    except ScheduleError as error:
+        raise RefusedError(printable(str(error))) from None
     found = next_changes(options.zone, options.start)
-    if (options.crontab is None) == (options.expression is None):
-        raise RefusedError("name a crontab file, or one schedule with --expression")
-    problems: list[str] = []
-    if options.expression is not None:
-        try:
-            line = Schedule.parse(options.expression)
-        except ScheduleError as error:
-            raise RefusedError(printable(str(error))) from None
-        table = {k: [judge([line], c, s)[0] for c in found] for k, s in SCHEDULERS.items()}
-        verdicts = [v for row in table.values() for v in row]
-        answer: object = {k: [as_json(v) for v in row] for k, row in table.items()}
+    table = {k: [judge([line], c, s)[0] for c in found] for k, s in SCHEDULERS.items()}
+    if options.format == "json":
+        answer = {k: [as_json(v) for v in row] for k, row in table.items()}
+        shown = {"zone": options.zone, "changes": describe(found), "answer": answer}
+        print(json.dumps(shown, indent=2))
+    elif found:
+        show_expression(table, found)
     else:
-        try:
-            raw = (
-                sys.stdin.buffer.read()
-                if options.crontab == "-"
-                else Path(options.crontab).read_bytes()
+        print(no_change(options.zone))
+    return 1 if any(v.is_problem for row in table.values() for v in row) else 0
+
+
+def read_file(name: str) -> str:
+    try:
+        raw = sys.stdin.buffer.read() if name == "-" else Path(name).read_bytes()
+    except OSError as error:
+        raise RefusedError(f"{printable(name)}: {error.strerror}") from None
+    return raw.decode("utf-8", "backslashreplace")
+
+
+def run_file(name: str, options: argparse.Namespace) -> tuple[dict[str, object], list[str], bool]:
+    """The answer for one file, what was not read, and whether a job has a problem."""
+    only, jobs, problems = read(read_file(name))
+    if only and options.on not in (None, only):
+        raise RefusedError(f"{printable(name)} is for {only}, not for {options.on}")
+    scheduler = SCHEDULERS[only or options.on or "cron"]
+    if not jobs and not problems and only == "systemd":
+        if options.format == "text":
+            print(f"{printable(name)}: no OnCalendar=, so no clock on the wall matters")
+    elif not jobs and not problems:
+        problems.append("no job was found")
+    groups: dict[str, list[Job]] = {}
+    for job in jobs:
+        zone = job.zone or options.zone
+        if not zone:
+            raise RefusedError(
+                f"{printable(name)}, line {job.number}: name a time zone with --zone"
             )
-        except OSError as error:
-            raise RefusedError(f"{printable(options.crontab)}: {error.strerror}") from None
-        jobs, problems = read(raw.decode("utf-8", "backslashreplace"))
-        scheduler = SCHEDULERS[options.on]
-        lines = [j.schedule for j in jobs]
-        results = [(c, judge(lines, c, scheduler)) for c in found]
-        verdicts = [v for _, row in results for v in row]
+        groups.setdefault(zone, []).append(job)
+    bad = False
+    zones: list[dict[str, object]] = []
+    for zone, members in groups.items():
+        found = next_changes(zone, options.start)
+        # Lines of a crontab can delay each other, so they are judged together.
+        results = [(c, judge([j.schedule for j in members], c, scheduler)) for c in found]
+        bad = bad or any(v.is_problem for _, row in results for v in row)
         answer = [
             {
                 "line": j.number,
@@ -164,39 +218,37 @@ def run(options: argparse.Namespace) -> int:
                 "command": j.command,
                 "changes": [as_json(row[i]) for _, row in results],
             }
-            for i, j in enumerate(jobs)
+            for i, j in enumerate(members)
         ]
-        if not jobs:
-            problems.append("no job was found")
+        zones.append({"zone": zone, "changes": describe(found), "answer": answer})
+        if options.format == "text":
+            print(f"{zone}, {scheduler.name}")
+            if found:
+                show_crontab(members, results)
+            else:
+                print(no_change(zone))
+            print()
+    return {"file": name, "scheduler": scheduler.key, "zones": zones}, problems, bad
 
+
+def run(options: argparse.Namespace) -> int:
+    if bool(options.files) == (options.expression is not None):
+        raise RefusedError("name a file, or one schedule with --expression")
+    if options.expression is not None:
+        return run_expression(options)
+    reports, not_read, bad = [], [], False
+    for name in options.files:
+        if options.format == "text" and len(options.files) > 1:
+            print(f"== {printable(name)}")
+        report, problems, has_problem = run_file(name, options)
+        reports.append(report | {"not_read": problems})
+        not_read += [f"{name}: {p}" for p in problems]
+        bad = bad or has_problem
     if options.format == "json":
-        days = [
-            {
-                "at": datetime.fromtimestamp(c.at, timezone.utc).isoformat(),
-                "forward": c.forward,
-                "from": f"{c.first:%Y-%m-%dT%H:%M}",
-                "to": f"{c.last:%Y-%m-%dT%H:%M}",
-            }
-            for c in found
-        ]
-        print(
-            json.dumps(
-                {"zone": options.zone, "changes": days, "answer": answer, "not_read": problems},
-                indent=2,
-            )
-        )
-    elif not found:
-        print(f"The clocks of {options.zone} do not change in the next {LOOK_AHEAD.days} days.")
-    elif options.expression is not None:
-        show_expression(table, found)
-    else:
-        print(f"{options.zone}, {scheduler.name}")
-        show_crontab(jobs, results)
-    for problem in problems:
+        print(json.dumps({"files": reports}, indent=2))
+    for problem in not_read:
         print(f"losthour: {printable(problem)}", file=sys.stderr)
-    if problems:
-        return 2
-    return 1 if any(v.is_problem for v in verdicts) else 0
+    return 2 if not_read else int(bad)
 
 
 def main(arguments: list[str] | None = None) -> int:

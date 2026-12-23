@@ -23,7 +23,7 @@ def results(capsys, line, zone, start="2027-01-01"):
 def test_the_example(capsys):
     code, out, err = answer(capsys, EXAMPLE, *BERLIN)
     assert code == 1 and err == ""
-    spring, autumn = out.split("\n\n")[1:]
+    spring, autumn = out.strip().split("\n\n")[1:]
     assert spring.startswith("Sunday 28 March 2027, 02:00 becomes 03:00")
     assert "moved         30 2 * * *" in spring and "02:30 runs at 03:00" in spring
     assert "02:00, 02:20, 02:40 do not run" in spring
@@ -109,7 +109,7 @@ def test_a_crontab_cannot_drive_the_terminal(capsys, tmp_path):
 
 def test_json(capsys):
     code, out, _ = answer(capsys, EXAMPLE, *BERLIN, "--format", "json")
-    found = json.loads(out)
+    found = json.loads(out)["files"][0]["zones"][0]
     assert code == 1 and [c["forward"] for c in found["changes"]] == [True, False]
     first = found["answer"][0]
     assert first["line"] == 4 and first["changes"][0]["runs"] == ["2027-03-28T03:00"]
@@ -131,7 +131,113 @@ def test_many_jobs_to_make_up_for_start_others_twice(capsys, tmp_path):
     busy = tmp_path / "busy"
     busy.write_text("*/2 3 * * * other\n52-59 2 * * * many\n")
     _, out, _ = answer(capsys, str(busy), *BERLIN, "--format", "json")
-    assert json.loads(out)["answer"][0]["changes"][0]["result"] == "twice"
+    assert json.loads(out)["files"][0]["zones"][0]["answer"][0]["changes"][0]["result"] == "twice"
     busy.write_text("*/2 3 * * * other\n")
     _, out, _ = answer(capsys, str(busy), *BERLIN, "--format", "json")
-    assert json.loads(out)["answer"][0]["changes"][0]["result"] == "usual"
+    assert json.loads(out)["files"][0]["zones"][0]["answer"][0]["changes"][0]["result"] == "usual"
+
+
+EXAMPLES = Path(EXAMPLE).parent
+
+
+def test_a_manifest_names_its_own_zones(capsys):
+    code, out, err = answer(capsys, str(EXAMPLES / "cronjobs.yaml"), "--from", "2027-01-01")
+    assert code == 1 and err == ""
+    berlin, cairo = out.split("Africa/Cairo, Kubernetes CronJob")
+    assert "send-invoices" in berlin and "02:30 does not run" in berlin
+    assert "monthly-report" in cairo and "09:00 does not run" in cairo
+
+
+def test_a_timer(capsys):
+    code, out, _ = answer(capsys, str(EXAMPLES / "backup.timer"), *BERLIN)
+    assert code == 1 and "Europe/Berlin, systemd timer" in out
+    assert "backup.service" in out and "02:30 does not run" in out
+
+
+def timer(capsys, tmp_path, calendar, zone="Europe/Berlin"):
+    (tmp_path / "x.timer").write_text(f"[Timer]\nOnCalendar={calendar}\n")
+    code, out, err = answer(
+        capsys, str(tmp_path / "x.timer"), "--zone", zone, "--from", "2027-01-01"
+    )
+    return code, out + err
+
+
+def test_a_step_without_an_end_can_kill_a_timer(capsys, tmp_path):
+    """bench/real_timers.sh: 2/12 never ran again, 02,14 went on."""
+    assert "can stop for good" in timer(capsys, tmp_path, "2/12:00")[1]
+    assert "can stop" not in timer(capsys, tmp_path, "02,14:00")[1]
+    assert "can stop for good" in timer(capsys, tmp_path, "*:0/20", "Africa/Cairo")[1]
+    assert "can stop" not in timer(capsys, tmp_path, "*:0/20")[1]
+    assert "can stop" not in timer(capsys, tmp_path, "Wed 2/12:00")[1]
+
+
+@pytest.mark.parametrize(
+    "calendar",
+    ["2027-*-* 02:00", "*:*:0/10", "*-*~1 02:00", "22/3:00", "Foo 02:00", "Sun..Mon 02:00", "2:61"],
+)
+def test_calendars_that_are_not_read(capsys, tmp_path, calendar):
+    code, text = timer(capsys, tmp_path, calendar)
+    assert code == 2 and "line 2" in text
+
+
+def test_a_timer_that_counts_elapsed_time(capsys, tmp_path):
+    (tmp_path / "x.timer").write_text("[Timer]\nOnBootSec=5min\nOnCalendar=\n")
+    code, out, err = answer(capsys, str(tmp_path / "x.timer"), *BERLIN)
+    assert code == 0 and "no OnCalendar=" in out and err == ""
+
+
+def test_an_empty_oncalendar_forgets_the_others(capsys, tmp_path):
+    assert timer(capsys, tmp_path, "02:30\nOnCalendar=\nOnCalendar=12:00")[0] == 0
+
+
+MANIFEST = """apiVersion: v1
+kind: List
+items:
+  - spec:
+      jobTemplate:
+        metadata:
+          name: not-this
+      schedule: '30 2 * * ?'  # why not
+    kind: CronJob
+    metadata:
+      labels:
+        name: nor-this
+      name: "first"
+  - kind: Deployment
+    metadata: {name: other}
+    spec:
+      schedule: "nonsense"
+  - apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: second
+    spec:
+      schedule: "{{ .Values.schedule }}"
+  - kind: CronJob
+    metadata:
+      name: third
+    spec:
+      timeZone: Etc/UTC
+      schedule: 0 3 * * *
+"""
+
+
+def test_a_list_of_jobs_in_any_order(capsys, tmp_path):
+    (tmp_path / "m.yaml").write_text(MANIFEST)
+    code, out, err = answer(capsys, str(tmp_path / "m.yaml"), *BERLIN, "--format", "json")
+    zones = json.loads(out)["files"][0]["zones"]
+    named = [(z["zone"], j["command"], j["schedule"]) for z in zones for j in z["answer"]]
+    assert named == [("Europe/Berlin", "first", "30 2 * * *"), ("Etc/UTC", "third", "0 3 * * *")]
+    assert code == 2 and "a template" in err
+
+
+def test_files_that_need_an_answer_first(capsys):
+    code, _, err = answer(capsys, EXAMPLE)
+    assert code == 2 and "--zone" in err
+    code, _, err = answer(capsys, str(EXAMPLES / "backup.timer"), *BERLIN, "--on", "cron")
+    assert code == 2 and "is for systemd" in err
+
+
+def test_several_files(capsys):
+    code, out, _ = answer(capsys, EXAMPLE, str(EXAMPLES / "backup.timer"), *BERLIN)
+    assert code == 1 and out.count("== ") == 2

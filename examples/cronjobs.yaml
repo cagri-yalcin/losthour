@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: send-invoices
+spec:
+  timeZone: Europe/Berlin
+  schedule: "30 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: main
+              image: example/invoices
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: monthly-report
+spec:
+  timeZone: Africa/Cairo
+  schedule: "0 9 30 * *"   # the 30th, in the morning
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: main
+              image: example/report
